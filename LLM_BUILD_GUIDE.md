@@ -36,7 +36,7 @@ examples/settings.hooks.json   the hook configuration
 Command line:
 
 ```
-claude-notify --kind <kind> --title T [--subtitle S] [--body B] [--group G] [--activate <bundle id>] [--sound]
+claude-notify --kind <kind> --title T [--subtitle S] [--body B] [--group G] [--activate <bundle id>] [--tty /dev/ttysNNN] [--sound]
 ```
 
 - Parse `--key value` pairs; `--sound` is a flag. (The hook never passes `--sound`; keep the flag so the
@@ -50,7 +50,7 @@ claude-notify --kind <kind> --title T [--subtitle S] [--body B] [--group G] [--a
   `claude-notify: notifications not allowed (...)` to stderr and `exit(2)`. Otherwise build a
   `UNMutableNotificationContent`: `title`, `subtitle` (if non-empty), `body`, `sound = .default` only with
   `--sound`, `threadIdentifier = --group` (stacks one project's banners together), `userInfo["activate"] =
-  --activate`, and the kind's image as an attachment. Add a `UNNotificationRequest` with a UUID identifier
+  --activate`, `userInfo["tty"] = --tty`, and the kind's image as an attachment. Add a `UNNotificationRequest` with a UUID identifier
   and no trigger; in the completion handler print any error and `exit(0)` or `exit(1)`.
 - **Attachment:** the image is `Contents/Resources/kind-<kind>.png`. Copy it to a temporary file first
   (`FileManager.temporaryDirectory/claude-notify-<uuid>.png`): the system **moves** an attachment's file
@@ -58,8 +58,13 @@ claude-notify --kind <kind> --title T [--subtitle S] [--body B] [--group G] [--a
   `UNNotificationAttachmentOptionsTypeHintKey: UTType.png.identifier`. A missing image means no attachment,
   not a failure.
 - `willPresent`: return `[.banner, .list, .sound]`.
-- `didReceive response`: if `userInfo["activate"]` names a bundle id that `NSWorkspace` can resolve,
-  `openApplication(at:configuration:)` it; call the completion handler; terminate after 0.5 s.
+- `didReceive response` (a click): when `activate` is `com.apple.Terminal` and a `tty` is stored, run this
+  AppleScript through `NSAppleScript` (refuse a tty that does not start with `/dev/tty` or contains a
+  quote): for each window `w`, for each tab `t` of `w`: if `tty of t` is the stored tty, `set miniaturized
+  of w to false`, `set selected of t to true`, `set index of w to 1`, `activate`, `return true`; after the
+  loops `return false`. If it did not return true (the tab is gone, or Automation was denied), or the
+  terminal is not Apple Terminal, `openApplication(at:configuration:)` the `activate` bundle id instead.
+  Call the completion handler; terminate after 0.5 s.
 
 ## 4. The icons (`src/icons.swift`)
 
@@ -100,7 +105,8 @@ alpha 0.55. Nodes radius 0.06; the output node radius 0.085. Render sizes 16, 32
    (`AppIcon.icns`, `kind-*.png`), and `Contents/Info.plist` with: `CFBundleIdentifier`
    `local.claude-notify`, `CFBundleName` and `CFBundleDisplayName` `Claude Notify`, `CFBundleExecutable`
    `claude-notify`, `CFBundleIconFile` `AppIcon`, `CFBundlePackageType` `APPL`, `CFBundleShortVersionString`
-   `1.0`, `CFBundleVersion` `1`, `LSMinimumSystemVersion` `13.0`, `LSUIElement` true (no Dock icon).
+   `1.0`, `CFBundleVersion` `1`, `LSMinimumSystemVersion` `13.0`, `LSUIElement` true (no Dock icon), and `NSAppleEventsUsageDescription`
+   (the text macOS shows when the app first asks to control Terminal; without it the request is refused).
 5. `codesign --force --sign - <app>` (ad-hoc signing is enough for local notifications).
 6. `lsregister -f <app>` (`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`),
    so macOS can relaunch the app when a banner is clicked.
@@ -121,6 +127,9 @@ Bash; reads the hook's JSON from stdin once (`input=$(cat)`); uses `jq` for ever
 - `activate`: `$__CFBundleIdentifier` (macOS sets it for processes started from an app: the terminal);
   else map `TERM_PROGRAM` (`Apple_Terminal` → `com.apple.Terminal`, `iTerm.app` →
   `com.googlecode.iterm2`, `vscode` → `com.microsoft.VSCode`, `ghostty` → `com.mitchellh.ghostty`).
+- `tty`: walk up from `$PPID` with `ps -o tty= -p <pid>` (then `ps -o ppid=`), at most 6 steps, and take
+  the first value that is not `??`, as `/dev/<value>`. The hook itself has no terminal; the `claude`
+  process above it has the tab's. Pass it as `--tty`.
 - `summary`: the message's last paragraph (`awk` with `RS=""`), leading markdown markers stripped, `*` and
   `` ` `` removed, whitespace collapsed, cut to 140 characters.
 - `send <kind> <title> <body>`: with `NOTIFY_DRY_RUN` set, print
@@ -175,6 +184,8 @@ list and never duplicate an entry that already runs the script.
 6. `idle_prompt` and `SubagentStop` are both much broader than their names suggest; see the rules above.
 7. Banner text: keep bodies to two lines (about 70 characters); a third line is cut off in the banner.
 8. There is no hook event for a finished background shell command (`run_in_background`).
+9. Selecting a Terminal tab needs the Automation permission (a one-time "may control Terminal" prompt on
+   the first click). The app is ad-hoc signed, so macOS may ask again after a rebuild.
 
 ## 8. Verify
 

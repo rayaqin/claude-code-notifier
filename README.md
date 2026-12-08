@@ -33,8 +33,9 @@ The icons, on dark and light backgrounds (app icon first):
 ![All icons](docs/images/icons.png)
 
 Every banner shows the project's name as its subtitle (the repository name, also from a git worktree or a
-subfolder), and banners from the same project stack together in Notification Center. Clicking a banner
-brings the terminal the session runs in to the front.
+subfolder), and banners from the same project stack together in Notification Center. **Clicking a banner
+takes you back to the session:** in Apple Terminal it selects the exact tab that sent it (and raises its
+window); in other terminals it brings the terminal app to the front.
 
 ## Requirements
 
@@ -73,6 +74,11 @@ no error, no badge, and the app is not even listed in System Settings yet.
 2. A **"Claude Notify" Notifications** prompt appears in the top-right corner (or in Notification Center if
    it already slid away). **Hover over it** to reveal its buttons, and click **Allow**.
 3. Run `./install.sh --test` again: eight banners, one of each kind, should appear.
+
+The first time you **click** a banner, macOS also asks whether **Claude Notify may control Terminal**:
+click **OK**. That is what lets it select the session's tab (it can be changed later in System Settings →
+Privacy & Security → Automation). If you decline, clicks still bring Terminal to the front, just not the
+exact tab.
 
 No restart is needed: Claude Code reloads hooks when `settings.json` changes, and the script and app start
 fresh for every banner. A session that does not pick up the new events can be reloaded with
@@ -118,6 +124,10 @@ State (the last banner per session, the context warnings already sent) lives in 
   process that draws notifications (it comes straight back; nothing is lost).
 - **A session never says "done", only "Still working".** It has a long-running background task (a dev
   server, for example); every turn then ends while that task runs.
+- **A click brings Terminal forward but not the right tab.** Claude Notify is not allowed to control
+  Terminal: turn it on under System Settings → Privacy & Security → Automation → Claude Notify → Terminal.
+  After a rebuild macOS may ask again, because the app's local signature changes. If the session's tab was
+  closed, Terminal just comes to the front.
 - **No banner when a background shell command finishes.** Claude Code has no hook event for that; you get
   the banner when Claude next ends a turn.
 

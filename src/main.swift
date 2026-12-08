@@ -1,11 +1,12 @@
 // Claude Notify: posts one macOS notification for the Claude Code hook (~/.claude/hooks/notify.sh).
 //
-//   claude-notify --kind needs|done|working|context --title T [--subtitle S] [--body B]
-//                 [--sound] [--group G] [--activate <bundle id>]
+//   claude-notify --kind <kind> --title T [--subtitle S] [--body B]
+//                 [--sound] [--group G] [--activate <bundle id>] [--tty /dev/ttysNNN]
 //
 // The kind picks the coloured image shown on the right of the banner (Resources/kind-<kind>.png).
-// Clicking a banner relaunches this app with no arguments; it then brings `--activate`'s app forward
-// (the terminal the session runs in) and quits.
+// Clicking a banner relaunches this app with no arguments; it then brings the session back and quits:
+// in Apple Terminal, the tab whose tty is `--tty` (selected, its window raised); otherwise, or when that
+// tab is gone, `--activate`'s app (the terminal the session runs in).
 
 import AppKit
 import UniformTypeIdentifiers
@@ -54,7 +55,10 @@ final class Notifier: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     content.body = args["body"] ?? ""
     if args["sound"] != nil { content.sound = .default }
     if let group = args["group"] { content.threadIdentifier = group }
-    if let activate = args["activate"] { content.userInfo = ["activate": activate] }
+    var info: [String: String] = [:]
+    if let activate = args["activate"] { info["activate"] = activate }
+    if let tty = args["tty"] { info["tty"] = tty }
+    content.userInfo = info
     if let attachment = kindImage(kind) { content.attachments = [attachment] }
 
     let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
@@ -86,14 +90,42 @@ final class Notifier: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    if let id = response.notification.request.content.userInfo["activate"] as? String,
-      let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-    {
+    let info = response.notification.request.content.userInfo
+    let activate = info["activate"] as? String
+    let tty = info["tty"] as? String
+    let focusedTab = activate == "com.apple.Terminal" && tty.map(focusTerminalTab) == true
+    if !focusedTab, let id = activate, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
       NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
     completionHandler()
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
   }
+}
+
+/// Selects the Apple Terminal tab on `tty`, raises its window and brings Terminal forward. False when
+/// no tab has that tty (the session was closed) or Terminal may not be scripted (Automation denied).
+func focusTerminalTab(_ tty: String) -> Bool {
+  guard tty.hasPrefix("/dev/tty"), !tty.contains("\"") else { return false }
+  let source = """
+    tell application "Terminal"
+      repeat with w in windows
+        repeat with t in tabs of w
+          if tty of t is "\(tty)" then
+            set miniaturized of w to false
+            set selected of t to true
+            set index of w to 1
+            activate
+            return true
+          end if
+        end repeat
+      end repeat
+    end tell
+    return false
+    """
+  var error: NSDictionary?
+  let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
+  if let error { fputs("claude-notify: \(error)\n", stderr) }
+  return result?.booleanValue == true
 }
 
 let app = NSApplication.shared

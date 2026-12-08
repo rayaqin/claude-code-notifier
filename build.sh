@@ -30,6 +30,7 @@ cat >"$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Clicking a notification brings the Terminal tab of the Claude Code session that sent it to the front.</string>
 </dict>
 </plist>
 PLIST

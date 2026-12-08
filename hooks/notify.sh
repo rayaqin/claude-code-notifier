@@ -48,6 +48,20 @@ if [[ -z "$activate" ]]; then
   esac
 fi
 
+# The terminal device of the Claude Code session (/dev/ttysNNN): the first process up the tree that has
+# one (the hook itself runs without a terminal; the claude process above it has the tab's). A click on
+# the banner selects the Apple Terminal tab on that device.
+session_tty() {
+  local pid=$PPID tty
+  for _ in 1 2 3 4 5 6; do
+    tty=$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')
+    [[ -n "$tty" && "$tty" != "??" ]] && { echo "/dev/$tty"; return; }
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    [[ -z "$pid" || "$pid" -le 1 ]] && return
+  done
+}
+tty=$(session_tty)
+
 # The last paragraph of a message, on one line, cut to fit a banner.
 summary() {
   awk 'BEGIN { RS = ""; } { last = $0 } END { print last }' <<<"$1" |
@@ -60,13 +74,14 @@ summary() {
 send() {
   local kind=$1 title=$2 body=${3:-$2} sound=""
   if [[ -n "${NOTIFY_DRY_RUN:-}" ]]; then
-    printf '%s | %s | %s | %s | sound=%s\n' "$kind" "$title" "$project" "$body" "${sound:-none}"
+    printf '%s | %s | %s | %s | sound=%s | tty=%s\n' "$kind" "$title" "$project" "$body" "${sound:-none}" "${tty:-none}"
     return
   fi
   if [[ -x "$app" ]]; then
     local args=(--kind "$kind" --title "$title" --subtitle "$project" --body "$body" --group "$project")
     [[ -n "$sound" ]] && args+=(--sound)
     [[ -n "$activate" ]] && args+=(--activate "$activate")
+    [[ -n "$tty" ]] && args+=(--tty "$tty")
     "$app" "${args[@]}" >/dev/null 2>&1 && return
   fi
   local script='on run argv
