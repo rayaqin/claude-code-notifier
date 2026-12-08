@@ -55,12 +55,16 @@ cd claude-code-notifier
 That:
 
 1. **builds the app** into `~/Applications/Claude Notify.app` (draws the icons, compiles the Swift code,
-   signs it for local use and registers it with macOS);
+   signs it for local use and registers it with macOS). This is the Applications folder **in your home
+   folder**, not the one in Finder's sidebar (that is the system-wide `/Applications`); installing there
+   needs no administrator password. Open it with `open ~/Applications`. You never need to open the app
+   yourself: the hook starts it for each banner.
 2. **copies the hook** to `~/.claude/hooks/notify.sh` (an existing different file is saved as `notify.sh.bak`);
 3. with `--configure`, **adds the hooks** to `~/.claude/settings.json`: it backs the file up to
    `settings.json.bak` first, keeps every hook you already have, and adds nothing twice, so rerunning it is
-   safe. It also turns off Claude Code's built-in notifier (`preferredNotifChannel: notifications_disabled`),
-   so you do not get two notifications for one event.
+   safe. It also sets Claude Code's own notifier to the **terminal bell**
+   (`preferredNotifChannel: terminal_bell`): that still badges Terminal's Dock icon and marks the session's
+   tab, but never shows a second banner next to Claude Notify's.
 
 Without `--configure`, add the contents of [`examples/settings.hooks.json`](examples/settings.hooks.json)
 to `~/.claude/settings.json` yourself.
@@ -74,11 +78,18 @@ no error, no badge, and the app is not even listed in System Settings yet.
 2. A **"Claude Notify" Notifications** prompt appears in the top-right corner (or in Notification Center if
    it already slid away). **Hover over it** to reveal its buttons, and click **Allow**.
 3. Run `./install.sh --test` again: eight banners, one of each kind, should appear.
+4. **Recommended:** in **System Settings → Notifications → Claude Notify**, change the style from
+   **Banners** to **Alerts**. A banner disappears after about 5 seconds (macOS fixes that time; no app can
+   change it), which is often too quick to click. An alert stays until you click or close it.
 
 The first time you **click** a banner, macOS also asks whether **Claude Notify may control Terminal**:
 click **OK**. That is what lets it select the session's tab (it can be changed later in System Settings →
 Privacy & Security → Automation). If you decline, clicks still bring Terminal to the front, just not the
 exact tab.
+
+**Keep the terminal bell silent** (optional, to match the silent banners): in Terminal, open
+**Settings → Profiles → Advanced** and, under **Bell**, turn off **Audible bell** for your profile. Keep
+**Badge app icon** on: that is the Dock badge.
 
 No restart is needed: Claude Code reloads hooks when `settings.json` changes, and the script and app start
 fresh for every banner. A session that does not pick up the new events can be reloaded with
@@ -86,9 +97,9 @@ fresh for every banner. A session that does not pick up the new events can be re
 
 ## Settings
 
-- **How long banners stay:** macOS shows a banner for about 5 seconds; no app can change that. To keep them
-  until you dismiss them, open **System Settings → Notifications → Claude Notify** and choose **Alerts**.
-  Missed banners wait in Notification Center either way.
+- **How long notifications stay:** a banner disappears after about 5 seconds, and no app can change that.
+  Choose **Alerts** in **System Settings → Notifications → Claude Notify** to keep each one until you click
+  or close it (step 4 above). Missed ones wait in Notification Center either way.
 - **Context limit:** set `CLAUDE_NOTIFY_CONTEXT_LIMIT` (default `500000` tokens) in your environment.
 - **Colours and symbols:** edit `src/icons.swift`, then rerun `./build.sh`.
 - **Rules:** edit `hooks/notify.sh` (each kind's rule is documented at its top) and copy it to
@@ -131,14 +142,25 @@ State (the last banner per session, the context warnings already sent) lives in 
 - **No banner when a background shell command finishes.** Claude Code has no hook event for that; you get
   the banner when Claude next ends a turn.
 
+## Update
+
+```bash
+cd claude-code-notifier
+git pull
+./install.sh
+```
+
+The rebuild keeps your notification permission. macOS may ask again whether Claude Notify may control
+Terminal, because the locally signed app changes with each build.
+
 ## Uninstall
 
 ```bash
 rm -rf ~/Applications/"Claude Notify.app" ~/.claude/hooks/notify.sh ~/.claude/hooks/state
 ```
 
-Then remove the `notify.sh` hook entries and `preferredNotifChannel` from `~/.claude/settings.json` (or
-restore `settings.json.bak`).
+Then remove the `notify.sh` hook entries from `~/.claude/settings.json`, and `preferredNotifChannel` if you
+want Claude Code's own notifications back as before (or restore `settings.json.bak`).
 
 ## Building one yourself with an LLM
 

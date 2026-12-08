@@ -1,5 +1,5 @@
 {
-  "preferredNotifChannel": "notifications_disabled",
+  "preferredNotifChannel": "terminal_bell",
   "hooks": {
     "Stop": [
       { "hooks": [{ "type": "command", "command": "~/.claude/hooks/notify.sh", "timeout": 10 }] }

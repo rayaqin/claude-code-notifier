@@ -47,7 +47,7 @@ if [[ "${1:-}" == "--configure" ]]; then
   cp "$settings" "$settings.bak"
   # Append our hook to each event unless an entry already runs it; keep everything else as it is.
   jq --slurpfile ours "$here/examples/settings.hooks.json" '
-    .preferredNotifChannel = "notifications_disabled"
+    .preferredNotifChannel = "terminal_bell"
     | reduce ($ours[0].hooks | to_entries[]) as $e (.;
         .hooks[$e.key] = (
           (.hooks[$e.key] // []) as $have
@@ -66,4 +66,8 @@ Last step, once: macOS must allow Claude Notify to show notifications.
   2. A '"Claude Notify" Notifications' prompt appears top right (or in Notification Center).
      Hover it and click Allow. The first test banners are dropped until you do.
   3. Run ./install.sh --test again: eight banners should appear.
+  The first click on a banner asks whether Claude Notify may control Terminal: click OK,
+  so a click can select the session's tab.
+
+The app is in ~/Applications (your home folder's Applications, not the one in Finder's sidebar).
 EOF

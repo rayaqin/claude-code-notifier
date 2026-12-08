@@ -1,6 +1,7 @@
 #!/bin/bash
-# Claude Code notifications that say why they fired (wired in ~/.claude/settings.json, which turns the
-# built-in notifier off with preferredNotifChannel: notifications_disabled). Banners are sent by
+# Claude Code notifications that say why they fired (wired in ~/.claude/settings.json, which sets
+# Claude Code's own notifier to preferredNotifChannel: terminal_bell, so it only badges the terminal and
+# never shows a second banner). Banners are sent by
 # ~/Applications/Claude Notify.app (source and build script: the claude-code-notifier repo), which shows each
 # kind's coloured image on the right; without the app it falls back to a plain osascript banner.
 #

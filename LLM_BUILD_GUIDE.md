@@ -159,8 +159,9 @@ limit: delete `context-<session>`. Over it: bucket = tokens / 100000; if bucket 
 it and send **context** "Context at <tokens/1000>k", body "Over <limit/1000>k tokens: run /compact at a
 good stopping point." This is a separate banner, in addition to the turn's own.
 
-**Configuration** (`~/.claude/settings.json`): `preferredNotifChannel: "notifications_disabled"` (turns off
-Claude Code's built-in notifier) and the hook entries in `examples/settings.hooks.json`: `Stop`,
+**Configuration** (`~/.claude/settings.json`): `preferredNotifChannel: "terminal_bell"` (Claude Code's own
+notifier then only rings the terminal bell, which badges Terminal's Dock icon and tab without a second
+banner; do not use `notifications_disabled`, which also removes that badge) and the hook entries in `examples/settings.hooks.json`: `Stop`,
 `StopFailure`, `PostCompact` (matcher `auto`), `SubagentStop`, and `Notification` with matcher
 `permission_prompt|elicitation_dialog|elicitation_url_dialog|idle_prompt|agent_needs_input`, each running
 `~/.claude/hooks/notify.sh` with timeout 10. When merging into an existing file, append to each event's
