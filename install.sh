@@ -14,7 +14,7 @@ need() { command -v "$1" >/dev/null || { echo "Missing $1. $2" >&2; exit 1; }; }
 
 if [[ "${1:-}" == "--test" ]]; then
   [[ -x "$app" ]] || { echo "Build first: ./install.sh" >&2; exit 1; }
-  send() { "$app" --kind "$1" --title "$2" --subtitle claude-code-notifier --body "$3" --group "test-$1"; sleep 1; }
+  send() { "$app" --kind "$1" --title "$2" --subtitle "[ 𝚌𝚕𝚊𝚞𝚍𝚎-𝚌𝚘𝚍𝚎-𝚗𝚘𝚝𝚒𝚏𝚒𝚎𝚛 ]" --body "$3" --group "test-$1"; sleep 1; }
   send needs "Claude needs you" "A question or a permission prompt waits for you."
   send idle "Still waiting for you" "The question above is still unanswered."
   send done "Claude is done" "The turn ended and nothing runs in the background."

@@ -26,6 +26,10 @@
 # transcript_path, session_id; Notification: message, cwd).
 
 input=$(cat)
+# Paused: ~/.claude/hooks/state/paused-until holds a Unix time; until then no banner is sent (it lapses
+# on its own). For example, to keep the screen free while taking a screenshot.
+paused_until=$(cat "$HOME/.claude/hooks/state/paused-until" 2>/dev/null || echo 0)
+[[ "$paused_until" =~ ^[0-9]+$ ]] && (($(date +%s) < paused_until)) && exit 0
 field() { jq -r ".$1 // empty" <<<"$input"; }
 event=$(field hook_event_name)
 cwd=$(field cwd)
@@ -37,6 +41,12 @@ limit=${CLAUDE_NOTIFY_CONTEXT_LIMIT:-500000}
 project=$(basename "$cwd")
 common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 [[ "$common" == */.git ]] && project=$(basename "$(dirname "$common")")
+
+# The project as a tag that stands apart from the title right above it. macOS draws the title and the
+# subtitle in the same bold font and takes no styling, so the name is set in Unicode's monospace letters
+# and digits (other characters stay as they are) inside brackets: "[ 𝚖𝚢-𝚙𝚛𝚘𝚓𝚎𝚌𝚝 ]".
+tag="[ $(perl -CS -pe 's/([a-z])/chr(0x1D68A + ord($1) - 97)/ge; s/([A-Z])/chr(0x1D670 + ord($1) - 65)/ge;
+  s/([0-9])/chr(0x1D7F6 + ord($1) - 48)/ge' <<<"$project") ]"
 
 # The app that hosts the session (the terminal), brought forward when a banner is clicked.
 activate=${__CFBundleIdentifier:-}
@@ -75,11 +85,11 @@ summary() {
 send() {
   local kind=$1 title=$2 body=${3:-$2} sound=""
   if [[ -n "${NOTIFY_DRY_RUN:-}" ]]; then
-    printf '%s | %s | %s | %s | sound=%s | tty=%s\n' "$kind" "$title" "$project" "$body" "${sound:-none}" "${tty:-none}"
+    printf '%s | %s | %s | %s | sound=%s | tty=%s\n' "$kind" "$title" "$tag" "$body" "${sound:-none}" "${tty:-none}"
     return
   fi
   if [[ -x "$app" ]]; then
-    local args=(--kind "$kind" --title "$title" --subtitle "$project" --body "$body" --group "$project")
+    local args=(--kind "$kind" --title "$title" --subtitle "$tag" --body "$body" --group "$project")
     [[ -n "$sound" ]] && args+=(--sound)
     [[ -n "$activate" ]] && args+=(--activate "$activate")
     [[ -n "$tty" ]] && args+=(--tty "$tty")
@@ -92,7 +102,7 @@ send() {
     display notification (item 1 of argv) with title (item 2 of argv) subtitle (item 3 of argv) sound name "Glass"
   end if
 end run'
-  osascript -e "$script" "$body" "$title" "$project" "$sound" >/dev/null 2>&1
+  osascript -e "$script" "$body" "$title" "$tag" "$sound" >/dev/null 2>&1
 }
 
 # The context size of the latest model call (prompt + cache), from the transcript.

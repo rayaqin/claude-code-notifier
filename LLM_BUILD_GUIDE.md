@@ -121,6 +121,8 @@ Bash; reads the hook's JSON from stdin once (`input=$(cat)`); uses `jq` for ever
 
 **Shared parts**
 
+- Pause: if `~/.claude/hooks/state/paused-until` holds a Unix time later than now, `exit 0` before
+  anything else (no banner; the pause lapses on its own).
 - `project`: `basename` of `cwd`, unless `git -C "$cwd" rev-parse --path-format=absolute --git-common-dir`
   ends in `/.git`, then the basename of that directory's parent (so a worktree or subfolder still shows the
   main repository's name).
@@ -133,10 +135,14 @@ Bash; reads the hook's JSON from stdin once (`input=$(cat)`); uses `jq` for ever
 - `summary`: the message's last paragraph (`awk` with `RS=""`), leading markdown markers stripped, `*` and
   `` ` `` removed, whitespace collapsed, cut to 140 characters.
 - `send <kind> <title> <body>`: with `NOTIFY_DRY_RUN` set, print
-  `<kind> | <title> | <project> | <body> | sound=none` and return. Otherwise run the app with `--kind`,
-  `--title`, `--subtitle <project>`, `--body`, `--group <project>`, `--activate` (if known), **never
+  `<kind> | <title> | <tag> | <body> | sound=none` and return. Otherwise run the app with `--kind`,
+  `--title`, `--subtitle <tag>`, `--body`, `--group <project>`, `--activate` (if known), **never
   `--sound`**. If the app is missing or fails, fall back to `osascript display notification` with title,
-  subtitle and body, without a sound.
+  subtitle (the tag) and body, without a sound.
+- `tag`: the project name as `[ <name> ]` with ASCII letters and digits mapped to Unicode's monospace
+  alphanumerics (`a-z` from U+1D68A, `A-Z` from U+1D670, `0-9` from U+1D7F6; other characters unchanged),
+  so it stands apart from the title: macOS draws title and subtitle in the same bold font and takes no
+  styling. `--group` keeps the plain project name.
 - State in `~/.claude/hooks/state/`: `last-<session_id>` holds the last turn-end banner as
   `kind<TAB>body`; `context-<session_id>` holds the last context bucket warned about.
 

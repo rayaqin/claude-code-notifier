@@ -33,7 +33,8 @@ The icons, on dark and light backgrounds (app icon first):
 ![All icons](docs/images/icons.png)
 
 Every banner shows the project's name as its subtitle (the repository name, also from a git worktree or a
-subfolder), and banners from the same project stack together in Notification Center. **Clicking a banner
+subfolder), set as a tag like `[ 𝚖𝚢-𝚙𝚛𝚘𝚓𝚎𝚌𝚝 ]` (monospace Unicode letters in brackets) so it does not run into
+the bold title above it, and banners from the same project stack together in Notification Center. **Clicking a banner
 takes you back to the session:** in Apple Terminal it selects the exact tab that sent it (and raises its
 window); in other terminals it brings the terminal app to the front.
 
@@ -104,12 +105,15 @@ fresh for every banner. A session that does not pick up the new events can be re
 - **Colours and symbols:** edit `src/icons.swift`, then rerun `./build.sh`.
 - **Rules:** edit `hooks/notify.sh` (each kind's rule is documented at its top) and copy it to
   `~/.claude/hooks/notify.sh`, or edit that copy directly.
+- **Pause:** write a Unix time to `~/.claude/hooks/state/paused-until` and no banner is sent until then;
+  the pause lapses on its own. For example, 10 minutes of quiet while you take screenshots:
+  `mkdir -p ~/.claude/hooks/state && echo $(($(date +%s) + 600)) > ~/.claude/hooks/state/paused-until`.
 - **Dry run:** `NOTIFY_DRY_RUN=1` prints the decision instead of showing a banner:
 
   ```bash
   printf '%s' '{"hook_event_name":"Stop","cwd":"'"$PWD"'","last_assistant_message":"All done.","background_tasks":[]}' \
     | NOTIFY_DRY_RUN=1 ~/.claude/hooks/notify.sh
-  # done | Claude is done | claude-code-notifier | All done. | sound=none
+  # done | Claude is done | [ 𝚌𝚕𝚊𝚞𝚍𝚎-𝚌𝚘𝚍𝚎-𝚗𝚘𝚝𝚒𝚏𝚒𝚎𝚛 ] | All done. | sound=none
   ```
 
 ## How each kind is decided
